@@ -1,0 +1,6 @@
+{
+  "name": "Steal the Eggs",
+  "description": "Multiplayer 3D egg-heist and pet-hatching adventure across 50 unique zones, 150+ eggs and pets, animal guards, and 3-player shared worlds.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

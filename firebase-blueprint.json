@@ -1,0 +1,522 @@
+{
+  "entities": {
+    "PlayerCloudProfile": {
+      "title": "PlayerCloudProfile",
+      "description": "Cloud-saved progression summary and structured save snapshot for a signed-in STEAL THE EGGS player (no PII).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the profile owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "playerId": {
+          "type": "string",
+          "description": "Game session player identifier.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "In-game runner display name.",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "money": {
+          "type": "number",
+          "description": "Current in-game cash balance."
+        },
+        "totalEarned": {
+          "type": "number",
+          "description": "Lifetime earned cash."
+        },
+        "rebirths": {
+          "type": "number",
+          "description": "Total rebirth count."
+        },
+        "trainingPoints": {
+          "type": "number",
+          "description": "Treadmill training points."
+        },
+        "treadmillTier": {
+          "type": "number",
+          "description": "Highest unlocked treadmill tier (1-5)."
+        },
+        "petCount": {
+          "type": "number",
+          "description": "Total pets currently owned."
+        },
+        "discoveredCount": {
+          "type": "number",
+          "description": "Unique pets discovered out of 350."
+        },
+        "openedChestsCount": {
+          "type": "number",
+          "description": "Hidden treasure chests discovered out of 50."
+        },
+        "completedLevel50": {
+          "type": "boolean",
+          "description": "Whether the player completed Level 50."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when cloud profile was first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest sync."
+        }
+      },
+      "required": [
+        "ownerId",
+        "playerId",
+        "displayName",
+        "money",
+        "totalEarned",
+        "rebirths",
+        "trainingPoints",
+        "treadmillTier",
+        "petCount",
+        "discoveredCount",
+        "openedChestsCount",
+        "completedLevel50",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRegistry": {
+      "title": "AdminRegistry",
+      "description": "Trusted Super Admin registry document keyed by Firebase Auth UID. Client writes strictly forbidden.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["SUPER_ADMIN"],
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "role", "createdAt"]
+    },
+    "AdminSecurityLogDoc": {
+      "title": "AdminSecurityLogDoc",
+      "description": "Append-only audit trail entry written strictly by verified SUPER_ADMIN accounts.",
+      "type": "object",
+      "properties": {
+        "actorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "target": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "details": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["actorUid", "action", "target", "details", "ok", "createdAt"]
+    },
+    "AdminBackupDoc": {
+      "title": "AdminBackupDoc",
+      "description": "Player progression backup metadata written strictly by verified SUPER_ADMIN accounts.",
+      "type": "object",
+      "properties": {
+        "actorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "targetPlayerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "targetPlayerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["actorUid", "targetPlayerId", "targetPlayerName", "reason", "createdAt"]
+    },
+    "MpMainLobbyPresence": {
+      "title": "MpMainLobbyPresence",
+      "description": "Live Main Lobby Park presence state for a verified multiplayer player (zero PII).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "playerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "z": { "type": "number" },
+        "yaw": { "type": "number" },
+        "anim": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "outfitId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "hatId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "skinTone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16
+        },
+        "equippedTrailId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 48
+        },
+        "rebirths": { "type": "number" },
+        "money": { "type": "number" },
+        "bossesDefeated": { "type": "number" },
+        "invisible": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "playerId",
+        "name",
+        "x",
+        "y",
+        "z",
+        "yaw",
+        "anim",
+        "outfitId",
+        "hatId",
+        "skinTone",
+        "equippedTrailId",
+        "rebirths",
+        "money",
+        "bossesDefeated",
+        "invisible",
+        "active",
+        "updatedAt"
+      ]
+    },
+    "MpLobby": {
+      "title": "MpLobby",
+      "description": "Live cloud multiplayer public server or private room metadata and shared world state.",
+      "type": "object",
+      "properties": {
+        "lobbyId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "code": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 10,
+          "pattern": "^[A-Z0-9]+$"
+        },
+        "isPrivate": { "type": "boolean" },
+        "isSystemPublic": { "type": "boolean" },
+        "serverNumber": { "type": "number" },
+        "hostUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "hostPlayerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "invitePermission": {
+          "type": "string",
+          "enum": ["host_only", "anyone"],
+          "maxLength": 16
+        },
+        "inviteToken": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 32
+        },
+        "maxPlayers": { "type": "number" },
+        "playerCount": { "type": "number" },
+        "status": {
+          "type": "string",
+          "enum": ["open", "closed"],
+          "maxLength": 12
+        },
+        "activeEventId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 32
+        },
+        "activeEventEndsAt": { "type": "number" },
+        "eggWaveActive": { "type": "boolean" },
+        "eggWavePhaseEndsAt": { "type": "number" },
+        "eggWaveNextAt": { "type": "number" },
+        "eggWaveLucky": { "type": "boolean" },
+        "broadcastMsg": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 180
+        },
+        "broadcastAt": { "type": "number" },
+        "finalBossActive": { "type": "boolean" },
+        "finalBossHp": { "type": "number" },
+        "finalBossMaxHp": { "type": "number" },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "lobbyId",
+        "name",
+        "code",
+        "isPrivate",
+        "isSystemPublic",
+        "serverNumber",
+        "hostUid",
+        "hostPlayerId",
+        "invitePermission",
+        "inviteToken",
+        "maxPlayers",
+        "playerCount",
+        "status",
+        "activeEventId",
+        "activeEventEndsAt",
+        "eggWaveActive",
+        "eggWavePhaseEndsAt",
+        "eggWaveNextAt",
+        "eggWaveLucky",
+        "broadcastMsg",
+        "broadcastAt",
+        "finalBossActive",
+        "finalBossHp",
+        "finalBossMaxHp",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MpLobbyPlayer": {
+      "title": "MpLobbyPlayer",
+      "description": "Live synchronized player state inside a multiplayer lobby subcollection (zero PII).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "lobbyId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "playerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "baseIndex": { "type": "number" },
+        "currentLevel": { "type": "number" },
+        "unlockedLevel": { "type": "number" },
+        "completedLevel50": { "type": "boolean" },
+        "x": { "type": "number" },
+        "y": { "type": "number" },
+        "z": { "type": "number" },
+        "yaw": { "type": "number" },
+        "anim": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "outfitId": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "hatId": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "accessoryId": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "skinTone": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "shoesId": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "glovesId": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "auraId": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "runEffectId": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "equippedTrailId": { "type": "string", "minLength": 0, "maxLength": 48 },
+        "equippedWeaponId": { "type": "string", "minLength": 0, "maxLength": 48 },
+        "carriedCount": { "type": "number" },
+        "carriedEggId": { "type": "string", "minLength": 0, "maxLength": 64 },
+        "carriedEggSize": { "type": "string", "minLength": 0, "maxLength": 16 },
+        "baseLevel": { "type": "number" },
+        "rebirths": { "type": "number" },
+        "money": { "type": "number" },
+        "totalEarned": { "type": "number" },
+        "incomePerSec": { "type": "number" },
+        "eggsStolen": { "type": "number" },
+        "petsCollected": { "type": "number" },
+        "bossesDefeated": { "type": "number" },
+        "hp": { "type": "number" },
+        "maxHp": { "type": "number" },
+        "invisible": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "lobbyId",
+        "playerId",
+        "name",
+        "baseIndex",
+        "currentLevel",
+        "unlockedLevel",
+        "completedLevel50",
+        "x",
+        "y",
+        "z",
+        "yaw",
+        "anim",
+        "outfitId",
+        "hatId",
+        "accessoryId",
+        "skinTone",
+        "shoesId",
+        "glovesId",
+        "auraId",
+        "runEffectId",
+        "equippedTrailId",
+        "equippedWeaponId",
+        "carriedCount",
+        "carriedEggId",
+        "carriedEggSize",
+        "baseLevel",
+        "rebirths",
+        "money",
+        "totalEarned",
+        "incomePerSec",
+        "eggsStolen",
+        "petsCollected",
+        "bossesDefeated",
+        "hp",
+        "maxHp",
+        "invisible",
+        "active",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/playerProfiles/{uid}": {
+      "schema": { "$ref": "#/entities/PlayerCloudProfile" },
+      "description": "Owner-isolated cloud progression snapshot for each authenticated player (zero PII)."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRegistry" },
+      "description": "Server-managed Super Admin allowlist documents; client writes always denied."
+    },
+    "/adminLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AdminSecurityLogDoc" },
+      "description": "Immutable Super Admin security audit log entries."
+    },
+    "/adminBackups/{backupId}": {
+      "schema": { "$ref": "#/entities/AdminBackupDoc" },
+      "description": "Super Admin player backup registry entries."
+    },
+    "/mpMainLobby/{uid}": {
+      "schema": { "$ref": "#/entities/MpMainLobbyPresence" },
+      "description": "Live Main Lobby Park presence for verified multiplayer players (zero PII)."
+    },
+    "/mpLobbies/{lobbyId}": {
+      "schema": { "$ref": "#/entities/MpLobby" },
+      "description": "Cloud multiplayer Public Servers and Private Lobbies with shared world state."
+    },
+    "/mpLobbies/{lobbyId}/players/{uid}": {
+      "schema": { "$ref": "#/entities/MpLobbyPlayer" },
+      "description": "Live per-player synchronized state inside a multiplayer lobby (max 5 players)."
+    }
+  }
+}

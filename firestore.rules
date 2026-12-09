@@ -1,0 +1,485 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ── HARDENED GLOBAL PRIMITIVES ──
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isVerifiedUser() && request.auth.uid == uid;
+    }
+
+    function isAdminEmail() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'aniketmukherjee988@gmail.com' ||
+        request.auth.token.email == 'aniketmukherejee988@gmail.com'
+      );
+    }
+
+    function isAdmin() {
+      return isAdminEmail() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isStrLen(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isNumRange(val, minVal, maxVal) {
+      return val is number && val >= minVal && val <= maxVal;
+    }
+
+    // ── VALIDATION BLUEPRINTS (SYNCED WITH firebase-blueprint.json) ──
+    function isValidPlayerCloudProfile(data, uid) {
+      return data.keys().hasAll([
+        'ownerId', 'playerId', 'displayName', 'money', 'totalEarned',
+        'rebirths', 'trainingPoints', 'treadmillTier', 'petCount',
+        'discoveredCount', 'openedChestsCount', 'completedLevel50',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'playerId', 'displayName', 'money', 'totalEarned',
+        'rebirths', 'trainingPoints', 'treadmillTier', 'petCount',
+        'discoveredCount', 'openedChestsCount', 'completedLevel50',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.ownerId == uid &&
+      isValidId(data.ownerId) &&
+      isStrLen(data.playerId, 1, 64) &&
+      data.playerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+      isStrLen(data.displayName, 1, 24) &&
+      (data.money is number && data.money >= 0) &&
+      (data.totalEarned is number && data.totalEarned >= 0) &&
+      isNumRange(data.rebirths, 0, 10000) &&
+      (data.trainingPoints is number && data.trainingPoints >= 0) &&
+      isNumRange(data.treadmillTier, 1, 5) &&
+      isNumRange(data.petCount, 0, 5000) &&
+      isNumRange(data.discoveredCount, 0, 350) &&
+      isNumRange(data.openedChestsCount, 0, 50) &&
+      data.completedLevel50 is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAdminSecurityLog(data) {
+      return data.keys().hasAll(['actorUid', 'action', 'target', 'details', 'ok', 'createdAt']) &&
+        data.keys().hasOnly(['actorUid', 'action', 'target', 'details', 'ok', 'createdAt']) &&
+        data.actorUid == request.auth.uid &&
+        isValidId(data.actorUid) &&
+        isStrLen(data.action, 1, 64) &&
+        isStrLen(data.target, 1, 128) &&
+        isStrLen(data.details, 1, 240) &&
+        data.ok is bool &&
+        data.createdAt is timestamp &&
+        data.createdAt == request.time;
+    }
+
+    function isValidAdminBackup(data) {
+      return data.keys().hasAll(['actorUid', 'targetPlayerId', 'targetPlayerName', 'reason', 'createdAt']) &&
+        data.keys().hasOnly(['actorUid', 'targetPlayerId', 'targetPlayerName', 'reason', 'createdAt']) &&
+        data.actorUid == request.auth.uid &&
+        isValidId(data.actorUid) &&
+        isStrLen(data.targetPlayerId, 1, 64) &&
+        data.targetPlayerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        isStrLen(data.targetPlayerName, 1, 24) &&
+        isStrLen(data.reason, 1, 160) &&
+        data.createdAt is timestamp &&
+        data.createdAt == request.time;
+    }
+
+    function isValidMainLobbyPresenceFields(data, uid) {
+      return data.uid == uid &&
+        isValidId(data.uid) &&
+        isStrLen(data.playerId, 1, 64) &&
+        data.playerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        isStrLen(data.name, 1, 24) &&
+        isNumRange(data.x, -200, 200) &&
+        isNumRange(data.y, -5, 120) &&
+        isNumRange(data.z, -200, 200) &&
+        isNumRange(data.yaw, -20, 20) &&
+        isStrLen(data.anim, 1, 24);
+    }
+
+    function isValidMainLobbyPresenceMeta(data) {
+      return isStrLen(data.outfitId, 1, 32) &&
+        isStrLen(data.hatId, 1, 32) &&
+        isStrLen(data.skinTone, 1, 16) &&
+        isStrLen(data.equippedTrailId, 0, 48) &&
+        isNumRange(data.rebirths, 0, 10000) &&
+        (data.money is number && data.money >= 0) &&
+        isNumRange(data.bossesDefeated, 0, 1000000) &&
+        data.invisible is bool &&
+        (data.invisible == false || isAdmin()) &&
+        data.active is bool &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidMainLobbyPresence(data, uid) {
+      return data.keys().hasAll([
+        'uid', 'playerId', 'name', 'x', 'y', 'z', 'yaw', 'anim',
+        'outfitId', 'hatId', 'skinTone', 'equippedTrailId',
+        'rebirths', 'money', 'bossesDefeated', 'invisible', 'active', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid', 'playerId', 'name', 'x', 'y', 'z', 'yaw', 'anim',
+        'outfitId', 'hatId', 'skinTone', 'equippedTrailId',
+        'rebirths', 'money', 'bossesDefeated', 'invisible', 'active', 'updatedAt'
+      ]) &&
+      isValidMainLobbyPresenceFields(data, uid) &&
+      isValidMainLobbyPresenceMeta(data);
+    }
+
+    function isValidMpLobbyCore(data, lobbyId) {
+      return data.lobbyId == lobbyId &&
+        isStrLen(data.lobbyId, 1, 64) &&
+        data.lobbyId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        isStrLen(data.name, 1, 32) &&
+        isStrLen(data.code, 4, 10) &&
+        data.code.matches('^[A-Z0-9]+$') &&
+        data.isPrivate is bool &&
+        data.isSystemPublic is bool &&
+        isNumRange(data.serverNumber, 0, 999) &&
+        isValidId(data.hostUid) &&
+        isStrLen(data.hostPlayerId, 1, 64) &&
+        data.hostPlayerId.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidMpLobbyState(data) {
+      return (data.invitePermission == 'host_only' || data.invitePermission == 'anyone') &&
+        isStrLen(data.inviteToken, 0, 32) &&
+        isNumRange(data.maxPlayers, 3, 5) &&
+        isNumRange(data.playerCount, 0, 5) &&
+        (data.status == 'open' || data.status == 'closed') &&
+        isStrLen(data.activeEventId, 0, 32) &&
+        (data.activeEventEndsAt is number && data.activeEventEndsAt >= 0) &&
+        data.eggWaveActive is bool &&
+        (data.eggWavePhaseEndsAt is number && data.eggWavePhaseEndsAt >= 0) &&
+        (data.eggWaveNextAt is number && data.eggWaveNextAt >= 0) &&
+        data.eggWaveLucky is bool &&
+        isStrLen(data.broadcastMsg, 0, 180) &&
+        (data.broadcastAt is number && data.broadcastAt >= 0) &&
+        data.finalBossActive is bool &&
+        (data.finalBossHp is number && data.finalBossHp >= 0) &&
+        (data.finalBossMaxHp is number && data.finalBossMaxHp >= 1) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidMpLobby(data, lobbyId) {
+      return data.keys().hasAll([
+        'lobbyId', 'name', 'code', 'isPrivate', 'isSystemPublic', 'serverNumber',
+        'hostUid', 'hostPlayerId', 'invitePermission', 'inviteToken',
+        'maxPlayers', 'playerCount', 'status', 'activeEventId', 'activeEventEndsAt',
+        'eggWaveActive', 'eggWavePhaseEndsAt', 'eggWaveNextAt', 'eggWaveLucky',
+        'broadcastMsg', 'broadcastAt', 'finalBossActive', 'finalBossHp', 'finalBossMaxHp',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'lobbyId', 'name', 'code', 'isPrivate', 'isSystemPublic', 'serverNumber',
+        'hostUid', 'hostPlayerId', 'invitePermission', 'inviteToken',
+        'maxPlayers', 'playerCount', 'status', 'activeEventId', 'activeEventEndsAt',
+        'eggWaveActive', 'eggWavePhaseEndsAt', 'eggWaveNextAt', 'eggWaveLucky',
+        'broadcastMsg', 'broadcastAt', 'finalBossActive', 'finalBossHp', 'finalBossMaxHp',
+        'createdAt', 'updatedAt'
+      ]) &&
+      isValidMpLobbyCore(data, lobbyId) &&
+      isValidMpLobbyState(data);
+    }
+
+    function isValidMpPlayerIdentity(data, lobbyId, uid) {
+      return data.uid == uid &&
+        isValidId(data.uid) &&
+        data.lobbyId == lobbyId &&
+        isStrLen(data.lobbyId, 1, 64) &&
+        data.lobbyId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        isStrLen(data.playerId, 1, 64) &&
+        data.playerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        isStrLen(data.name, 1, 24) &&
+        isNumRange(data.baseIndex, 0, 4) &&
+        isNumRange(data.currentLevel, 0, 52) &&
+        isNumRange(data.unlockedLevel, 1, 50) &&
+        data.completedLevel50 is bool;
+    }
+
+    function isValidMpPlayerTransformAndGear(data) {
+      return isNumRange(data.x, -150, 150) &&
+        isNumRange(data.y, -5, 150) &&
+        isNumRange(data.z, -4200, 200) &&
+        isNumRange(data.yaw, -20, 20) &&
+        isStrLen(data.anim, 1, 24) &&
+        isStrLen(data.outfitId, 1, 32) &&
+        isStrLen(data.hatId, 1, 32) &&
+        isStrLen(data.accessoryId, 1, 32) &&
+        isStrLen(data.skinTone, 1, 16) &&
+        isStrLen(data.shoesId, 1, 32) &&
+        isStrLen(data.glovesId, 1, 32) &&
+        isStrLen(data.auraId, 1, 32) &&
+        isStrLen(data.runEffectId, 1, 32) &&
+        isStrLen(data.equippedTrailId, 0, 48) &&
+        isStrLen(data.equippedWeaponId, 0, 48);
+    }
+
+    function isValidMpPlayerProgress(data) {
+      return isNumRange(data.carriedCount, 0, 20) &&
+        isStrLen(data.carriedEggId, 0, 64) &&
+        isStrLen(data.carriedEggSize, 0, 16) &&
+        isNumRange(data.baseLevel, 1, 25) &&
+        isNumRange(data.rebirths, 0, 10000) &&
+        (data.money is number && data.money >= 0) &&
+        (data.totalEarned is number && data.totalEarned >= 0) &&
+        (data.incomePerSec is number && data.incomePerSec >= 0) &&
+        isNumRange(data.eggsStolen, 0, 10000000) &&
+        isNumRange(data.petsCollected, 0, 10000) &&
+        isNumRange(data.bossesDefeated, 0, 1000000) &&
+        isNumRange(data.hp, 0, 1000) &&
+        isNumRange(data.maxHp, 1, 1000) &&
+        data.invisible is bool &&
+        (data.invisible == false || isAdmin()) &&
+        data.active is bool &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidMpLobbyPlayer(data, lobbyId, uid) {
+      return data.keys().hasAll([
+        'uid', 'lobbyId', 'playerId', 'name', 'baseIndex',
+        'currentLevel', 'unlockedLevel', 'completedLevel50',
+        'x', 'y', 'z', 'yaw', 'anim',
+        'outfitId', 'hatId', 'accessoryId', 'skinTone',
+        'shoesId', 'glovesId', 'auraId', 'runEffectId',
+        'equippedTrailId', 'equippedWeaponId',
+        'carriedCount', 'carriedEggId', 'carriedEggSize',
+        'baseLevel', 'rebirths', 'money', 'totalEarned', 'incomePerSec',
+        'eggsStolen', 'petsCollected', 'bossesDefeated',
+        'hp', 'maxHp', 'invisible', 'active', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid', 'lobbyId', 'playerId', 'name', 'baseIndex',
+        'currentLevel', 'unlockedLevel', 'completedLevel50',
+        'x', 'y', 'z', 'yaw', 'anim',
+        'outfitId', 'hatId', 'accessoryId', 'skinTone',
+        'shoesId', 'glovesId', 'auraId', 'runEffectId',
+        'equippedTrailId', 'equippedWeaponId',
+        'carriedCount', 'carriedEggId', 'carriedEggSize',
+        'baseLevel', 'rebirths', 'money', 'totalEarned', 'incomePerSec',
+        'eggsStolen', 'petsCollected', 'bossesDefeated',
+        'hp', 'maxHp', 'invisible', 'active', 'updatedAt'
+      ]) &&
+      isValidMpPlayerIdentity(data, lobbyId, uid) &&
+      isValidMpPlayerTransformAndGear(data) &&
+      isValidMpPlayerProgress(data);
+    }
+
+    // ── COLLECTION 1: /playerProfiles/{uid} ──
+    match /playerProfiles/{uid} {
+      allow get: if isVerifiedUser() && isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isVerifiedUser() && (resource.data.ownerId == request.auth.uid || isAdminEmail());
+
+      allow create: if isVerifiedUser() &&
+        isValidId(uid) &&
+        isOwner(uid) &&
+        isValidPlayerCloudProfile(incoming(), uid) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(uid) &&
+        isValidPlayerCloudProfile(incoming(), uid) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          (
+            isOwner(uid) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'playerId', 'displayName', 'money', 'totalEarned',
+              'rebirths', 'trainingPoints', 'treadmillTier',
+              'petCount', 'discoveredCount', 'openedChestsCount',
+              'completedLevel50', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(uid) && isAdmin();
+    }
+
+    // ── COLLECTION 2: /admins/{uid} (Trusted Registry — Client Writes Strictly Denied) ──
+    match /admins/{uid} {
+      allow get: if isVerifiedUser() && isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdminEmail();
+      allow create, update, delete: if false;
+    }
+
+    // ── COLLECTION 3: /adminLogs/{logId} (Append-Only Immutable Audit Logs) ──
+    match /adminLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdminEmail();
+      allow create: if isValidId(logId) && isAdmin() && isValidAdminSecurityLog(incoming());
+      allow update, delete: if false;
+    }
+
+    // ── COLLECTION 4: /adminBackups/{backupId} (Super Admin Backups) ──
+    match /adminBackups/{backupId} {
+      allow get: if isValidId(backupId) && isAdmin();
+      allow list: if isAdminEmail();
+      allow create: if isValidId(backupId) && isAdmin() && isValidAdminBackup(incoming());
+      allow update: if false;
+      allow delete: if isValidId(backupId) && isAdmin();
+    }
+
+    // ── COLLECTION 5: /mpMainLobby/{uid} (Live Cloud Main Lobby Hub Presence) ──
+    match /mpMainLobby/{uid} {
+      allow get: if isVerifiedUser() && isValidId(uid);
+      allow list: if isVerifiedUser() && resource.data.active == true;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(uid) &&
+        isOwner(uid) &&
+        isValidMainLobbyPresence(incoming(), uid);
+
+      allow update: if isVerifiedUser() &&
+        isValidId(uid) &&
+        isValidMainLobbyPresence(incoming(), uid) &&
+        incoming().uid == existing().uid && (
+          isAdmin() ||
+          (
+            isOwner(uid) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'playerId', 'name', 'x', 'y', 'z', 'yaw', 'anim',
+              'outfitId', 'hatId', 'skinTone', 'equippedTrailId',
+              'rebirths', 'money', 'bossesDefeated', 'active', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(uid) && (isOwner(uid) || isAdmin());
+    }
+
+    // ── COLLECTION 6: /mpLobbies/{lobbyId} (Cloud Multiplayer Public & Private Rooms) ──
+    match /mpLobbies/{lobbyId} {
+      allow get: if isVerifiedUser() && isValidId(lobbyId);
+      allow list: if isVerifiedUser() &&
+        resource.data.status == 'open' &&
+        (resource.data.isPrivate == false || resource.data.hostUid == request.auth.uid || isAdminEmail());
+
+      allow create: if isVerifiedUser() &&
+        isValidId(lobbyId) &&
+        isValidMpLobby(incoming(), lobbyId) &&
+        incoming().createdAt == request.time &&
+        incoming().hostUid == request.auth.uid &&
+        incoming().status == 'open';
+
+      allow update: if isVerifiedUser() &&
+        isValidId(lobbyId) &&
+        isValidMpLobby(incoming(), lobbyId) &&
+        incoming().lobbyId == existing().lobbyId &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() ||
+          (
+            existing().status == 'open' && (
+              (
+                existing().hostUid == request.auth.uid &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'name', 'hostUid', 'hostPlayerId', 'invitePermission',
+                  'playerCount', 'status', 'activeEventId', 'activeEventEndsAt',
+                  'eggWaveActive', 'eggWavePhaseEndsAt', 'eggWaveNextAt', 'eggWaveLucky',
+                  'finalBossActive', 'finalBossHp', 'finalBossMaxHp', 'updatedAt'
+                ])
+              ) ||
+              (
+                incoming().hostUid == existing().hostUid &&
+                incoming().status == 'open' &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'playerCount',
+                  'eggWaveActive', 'eggWavePhaseEndsAt', 'eggWaveNextAt', 'eggWaveLucky',
+                  'finalBossActive', 'finalBossHp', 'finalBossMaxHp', 'updatedAt'
+                ])
+              )
+            )
+          )
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(lobbyId) && (isAdmin() || existing().hostUid == request.auth.uid);
+
+      // ── SUBCOLLECTION 6A: /mpLobbies/{lobbyId}/players/{uid} (Master Gate Enforced) ──
+      match /players/{uid} {
+        allow get: if isVerifiedUser() &&
+          isValidId(lobbyId) &&
+          isValidId(uid) &&
+          exists(/databases/$(database)/documents/mpLobbies/$(lobbyId));
+
+        allow list: if isVerifiedUser() &&
+          resource.data.lobbyId == lobbyId &&
+          resource.data.active == true &&
+          exists(/databases/$(database)/documents/mpLobbies/$(lobbyId));
+
+        allow create: if isVerifiedUser() &&
+          isValidId(lobbyId) &&
+          isValidId(uid) &&
+          isOwner(uid) &&
+          isValidMpLobbyPlayer(incoming(), lobbyId, uid) &&
+          exists(/databases/$(database)/documents/mpLobbies/$(lobbyId)) &&
+          get(/databases/$(database)/documents/mpLobbies/$(lobbyId)).data.status == 'open';
+
+        allow update: if isVerifiedUser() &&
+          isValidId(lobbyId) &&
+          isValidId(uid) &&
+          isValidMpLobbyPlayer(incoming(), lobbyId, uid) &&
+          incoming().uid == existing().uid &&
+          incoming().lobbyId == existing().lobbyId &&
+          exists(/databases/$(database)/documents/mpLobbies/$(lobbyId)) && (
+            isAdmin() ||
+            (
+              isOwner(uid) &&
+              get(/databases/$(database)/documents/mpLobbies/$(lobbyId)).data.status == 'open' &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'playerId', 'name', 'baseIndex', 'currentLevel', 'unlockedLevel',
+                'completedLevel50', 'x', 'y', 'z', 'yaw', 'anim',
+                'outfitId', 'hatId', 'accessoryId', 'skinTone',
+                'shoesId', 'glovesId', 'auraId', 'runEffectId',
+                'equippedTrailId', 'equippedWeaponId',
+                'carriedCount', 'carriedEggId', 'carriedEggSize',
+                'baseLevel', 'rebirths', 'money', 'totalEarned', 'incomePerSec',
+                'eggsStolen', 'petsCollected', 'bossesDefeated',
+                'hp', 'maxHp', 'active', 'updatedAt'
+              ])
+            )
+          );
+
+        allow delete: if isVerifiedUser() &&
+          isValidId(lobbyId) &&
+          isValidId(uid) && (
+            isOwner(uid) ||
+            isAdmin() ||
+            get(/databases/$(database)/documents/mpLobbies/$(lobbyId)).data.hostUid == request.auth.uid
+          );
+      }
+    }
+  }
+}
